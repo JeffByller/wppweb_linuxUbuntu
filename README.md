@@ -1,23 +1,29 @@
-# WhatsApp Web Desktop (Ubuntu)
+# Social Hub Desktop (Ubuntu)
 
-Aplicativo desktop em Electron para rodar o WhatsApp Web no Ubuntu empacotado como `.deb`.
+Aplicativo desktop em Electron para reunir suas principais redes sociais e mensageiros no Ubuntu, empacotado como `.deb`.
+
+## Apps incluídos na barra lateral
+
+- **WhatsApp** (`Ctrl+1`)
+- **Telegram** (`Ctrl+2`)
+- **Facebook** (`Ctrl+3`)
+- **LinkedIn** (`Ctrl+4`)
 
 ## Recursos
 
-- Sessão persistente (não precisa escanear QR Code toda vez)
-- Ícone nativo na barra/Dock e na bandeja do sistema (minimiza para a bandeja ao fechar no `X`)
-- Notificações, microfone e câmera habilitados
-- Corretor ortográfico em `pt-BR` e `en-US` com menu de contexto em português
-- Links externos abrem no navegador padrão do Ubuntu
-- Instância única (evita janelas duplicadas)
-- Atualização rápida em 1 clique dentro do próprio app (**Atualizar** na barra superior, na bandeja ou `Ctrl+U`) sem precisar reinstalar `.deb`
+- **Barra lateral fixa** com troca instantânea, indicador ativo e contador de mensagens não lidas
+- **Sessões persistentes** e isoladas (mantém login do WhatsApp, Telegram, Facebook e LinkedIn)
+- **Carregamento sob demanda** (economiza RAM até você abrir cada rede)
+- **Bandeja do sistema** com atalhos diretos para cada rede (minimiza ao fechar no `X`)
+- **Notificações, microfone e câmera** liberados
+- **Corretor ortográfico** em `pt-BR` e `en-US` + menu de contexto em português (com Voltar/Avançar)
+- **Links externos** abrem no navegador padrão do Ubuntu
+- **Atualização em 1 clique** direto no app (botão **Atualizar** na barra lateral, bandeja ou `Ctrl+U`) sem precisar reinstalar `.deb`
 
-## Como gerar o `.deb` e instalar
+## Como gerar o `.deb` e instalar (primeira vez)
 
 ```bash
 npm install
 npm run build:deb
 ./instalar.sh
 ```
-
-O pacote gerado fica em `dist/whatsapp-web-desktop_<versao>_amd64.deb`.
