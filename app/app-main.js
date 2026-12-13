@@ -67,18 +67,19 @@ const USER_APP_DIR = path.join(
 
 function getIconPath(filename) {
   const candidates = [
-    '/opt/WhatsApp/resources/app.asar.unpacked/assets/icons/' + filename,
-    path.join(
-      __dirname.replace('app.asar', 'app.asar.unpacked'),
-      '..',
-      'assets',
-      'icons',
-      filename
-    ),
+    path.join(__dirname, 'icons', filename),
     path.join(
       app.getPath('home'),
       'Documentos',
       'whatsapp-desktop',
+      'assets',
+      'icons',
+      filename
+    ),
+    '/opt/WhatsApp/resources/app.asar.unpacked/assets/icons/' + filename,
+    path.join(
+      __dirname.replace('app.asar', 'app.asar.unpacked'),
+      '..',
       'assets',
       'icons',
       filename
