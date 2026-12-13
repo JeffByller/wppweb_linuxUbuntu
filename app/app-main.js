@@ -113,10 +113,25 @@ function copyDirSync(src, dest) {
   }
 }
 
+const AUTH_HOSTS = [
+  'accounts.google.com',
+  'appleid.apple.com',
+  'login.microsoftonline.com',
+  'login.live.com',
+  'arkoselabs.com',
+];
+
+function getChromeMajorVersion() {
+  const chromeVersion = process.versions.chrome || '134.0.0.0';
+  return chromeVersion.split('.')[0] || '134';
+}
+
 function getChromeUserAgent() {
   const chromeVersion = process.versions.chrome || '134.0.0.0';
   return `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVersion} Safari/537.36`;
 }
+
+app.userAgentFallback = getChromeUserAgent();
 
 function isAllowedHost(urlStr, allowedHosts) {
   try {
@@ -174,8 +189,12 @@ function configureSession(ses) {
   });
 
   const ua = getChromeUserAgent();
+  const major = getChromeMajorVersion();
   ses.webRequest.onBeforeSendHeaders((details, callback) => {
     details.requestHeaders['User-Agent'] = ua;
+    details.requestHeaders['Sec-CH-UA'] = `"Chromium";v="${major}", "Google Chrome";v="${major}", "Not:A-Brand";v="24"`;
+    details.requestHeaders['Sec-CH-UA-Mobile'] = '?0';
+    details.requestHeaders['Sec-CH-UA-Platform'] = '"Linux"';
     callback({ cancel: false, requestHeaders: details.requestHeaders });
   });
 }
@@ -294,7 +313,42 @@ function getOrCreateView(service) {
   view.webContents.loadURL(service.url, { userAgent: ua });
 
   view.webContents.setWindowOpenHandler(({ url }) => {
+    if (!url || url === 'about:blank') {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 540,
+          height: 680,
+          autoHideMenuBar: true,
+          icon: ICON_PATH,
+          webPreferences: {
+            session: ses,
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+          },
+        },
+      };
+    }
+
     if (url.startsWith('http://') || url.startsWith('https://')) {
+      if (isAllowedHost(url, AUTH_HOSTS)) {
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            width: 540,
+            height: 680,
+            autoHideMenuBar: true,
+            icon: ICON_PATH,
+            webPreferences: {
+              session: ses,
+              contextIsolation: true,
+              nodeIntegration: false,
+              sandbox: true,
+            },
+          },
+        };
+      }
       if (isAllowedHost(url, service.allowedHosts)) {
         view.webContents.loadURL(url, { userAgent: ua });
         return { action: 'deny' };
@@ -303,6 +357,10 @@ function getOrCreateView(service) {
       return { action: 'deny' };
     }
     return { action: 'deny' };
+  });
+
+  view.webContents.on('did-create-window', (childWin) => {
+    childWin.webContents.setUserAgent(ua);
   });
 
   view.webContents.on('page-title-updated', (_event, title) => {
@@ -570,6 +628,16 @@ function createAppMenu() {
           click: () => {
             const wc = getActiveWebContents();
             if (wc) wc.reloadIgnoringCache();
+          },
+        },
+        {
+          label: 'Limpar cache e cookies desta aba',
+          click: async () => {
+            const wc = getActiveWebContents();
+            if (!wc) return;
+            await wc.session.clearStorageData();
+            await wc.session.clearCache();
+            wc.reloadIgnoringCache();
           },
         },
         { type: 'separator' },
