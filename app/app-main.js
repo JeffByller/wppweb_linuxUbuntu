@@ -12,9 +12,19 @@ const {
   ipcMain,
 } = require('electron');
 const fs = require('fs');
+const https = require('https');
 const path = require('path');
 
 const SIDEBAR_WIDTH = 60;
+const UPDATE_BASE_URL =
+  'https://raw.githubusercontent.com/JeffByller/wppweb_linuxUbuntu/main/app';
+const USER_APP_DIR = path.join(
+  app.getPath('home'),
+  '.local',
+  'share',
+  'social-hub-desktop',
+  'app'
+);
 
 const SERVICES = [
   {
@@ -51,39 +61,20 @@ const SERVICES = [
   },
 ];
 
-const SOURCE_APP_DIR = path.join(
-  app.getPath('home'),
-  'Documentos',
-  'whatsapp-desktop',
-  'app'
-);
-const USER_APP_DIR = path.join(
-  app.getPath('home'),
-  '.local',
-  'share',
-  'whatsapp-web-desktop',
-  'app'
-);
+const AUTH_HOSTS = [
+  'accounts.google.com',
+  'appleid.apple.com',
+  'login.microsoftonline.com',
+  'login.live.com',
+  'arkoselabs.com',
+];
 
 function getIconPath(filename) {
+  const unpackedDir = __dirname.replace('app.asar', 'app.asar.unpacked');
   const candidates = [
-    path.join(__dirname, 'icons', filename),
-    path.join(
-      app.getPath('home'),
-      'Documentos',
-      'whatsapp-desktop',
-      'assets',
-      'icons',
-      filename
-    ),
-    '/opt/WhatsApp/resources/app.asar.unpacked/assets/icons/' + filename,
-    path.join(
-      __dirname.replace('app.asar', 'app.asar.unpacked'),
-      '..',
-      'assets',
-      'icons',
-      filename
-    ),
+    path.join(unpackedDir, 'icons', filename),
+    path.join(unpackedDir, '..', 'assets', 'icons', filename),
+    path.join(USER_APP_DIR, 'icons', filename),
   ];
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
@@ -96,30 +87,42 @@ function readVersionInfo(dir) {
     const raw = fs.readFileSync(path.join(dir, 'version.json'), 'utf8');
     return JSON.parse(raw);
   } catch {
-    return { version: '1.2.0', notes: '' };
+    return { version: '1.4.0', notes: '' };
   }
 }
 
-function copyDirSync(src, dest) {
-  fs.mkdirSync(dest, { recursive: true });
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    const srcPath = path.join(src, entry.name);
-    const destPath = path.join(dest, entry.name);
-    if (entry.isDirectory()) {
-      copyDirSync(srcPath, destPath);
-    } else {
-      fs.copyFileSync(srcPath, destPath);
+function downloadBuffer(url, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 5) {
+      return reject(new Error('Muitos redirecionamentos ao baixar atualização.'));
     }
-  }
+    const req = https.get(
+      url,
+      { headers: { 'User-Agent': 'SocialHub-Updater' }, timeout: 15000 },
+      (res) => {
+        if (
+          res.statusCode >= 300 &&
+          res.statusCode < 400 &&
+          res.headers.location
+        ) {
+          res.resume();
+          return resolve(downloadBuffer(res.headers.location, redirects + 1));
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          return reject(new Error(`HTTP ${res.statusCode} ao baixar ${url}`));
+        }
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => resolve(Buffer.concat(chunks)));
+      }
+    );
+    req.on('error', reject);
+    req.on('timeout', () => {
+      req.destroy(new Error('Tempo esgotado ao conectar ao GitHub.'));
+    });
+  });
 }
-
-const AUTH_HOSTS = [
-  'accounts.google.com',
-  'appleid.apple.com',
-  'login.microsoftonline.com',
-  'login.live.com',
-  'arkoselabs.com',
-];
 
 function getChromeMajorVersion() {
   const chromeVersion = process.versions.chrome || '134.0.0.0';
@@ -158,6 +161,7 @@ let isQuitting = false;
 let activeServiceId = 'whatsapp';
 let hasPendingUpdate = false;
 let updateNotifiedVersion = null;
+let isUpdating = false;
 
 const views = new Map();
 const badges = { whatsapp: 0, telegram: 0, facebook: 0, linkedin: 0 };
@@ -313,42 +317,26 @@ function getOrCreateView(service) {
   view.webContents.loadURL(service.url, { userAgent: ua });
 
   view.webContents.setWindowOpenHandler(({ url }) => {
-    if (!url || url === 'about:blank') {
-      return {
-        action: 'allow',
-        overrideBrowserWindowOptions: {
-          width: 540,
-          height: 680,
-          autoHideMenuBar: true,
-          icon: ICON_PATH,
-          webPreferences: {
-            session: ses,
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: true,
-          },
+    const popupOptions = {
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        width: 540,
+        height: 680,
+        autoHideMenuBar: true,
+        icon: ICON_PATH,
+        webPreferences: {
+          session: ses,
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
         },
-      };
-    }
+      },
+    };
+
+    if (!url || url === 'about:blank') return popupOptions;
 
     if (url.startsWith('http://') || url.startsWith('https://')) {
-      if (isAllowedHost(url, AUTH_HOSTS)) {
-        return {
-          action: 'allow',
-          overrideBrowserWindowOptions: {
-            width: 540,
-            height: 680,
-            autoHideMenuBar: true,
-            icon: ICON_PATH,
-            webPreferences: {
-              session: ses,
-              contextIsolation: true,
-              nodeIntegration: false,
-              sandbox: true,
-            },
-          },
-        };
-      }
+      if (isAllowedHost(url, AUTH_HOSTS)) return popupOptions;
       if (isAllowedHost(url, service.allowedHosts)) {
         view.webContents.loadURL(url, { userAgent: ua });
         return { action: 'deny' };
@@ -410,69 +398,97 @@ function getActiveWebContents() {
   return view ? view.webContents : null;
 }
 
-function checkAndApplyUpdate(interactive = false) {
-  if (!fs.existsSync(path.join(SOURCE_APP_DIR, 'app-main.js'))) {
-    if (interactive && mainWindow) {
-      dialog.showMessageBox(mainWindow, {
-        type: 'info',
-        title: 'Atualizar app',
-        message: `Você está na versão ${CURRENT_INFO.version}.`,
-        detail: 'Nenhuma fonte de atualização encontrada.',
-      });
+async function checkAndApplyUpdate(interactive = false) {
+  if (isUpdating) return;
+
+  try {
+    const raw = await downloadBuffer(
+      `${UPDATE_BASE_URL}/version.json?t=${Date.now()}`
+    );
+    const latest = JSON.parse(raw.toString('utf8'));
+    const hasNewVersion = latest.version && latest.version !== CURRENT_INFO.version;
+    hasPendingUpdate = Boolean(hasNewVersion);
+    sendShellState();
+
+    if (!hasNewVersion) {
+      if (interactive && mainWindow) {
+        const { response } = await dialog.showMessageBox(mainWindow, {
+          type: 'info',
+          title: 'Social Hub atualizado',
+          message: `Você já está na versão mais recente (v${CURRENT_INFO.version}).`,
+          buttons: ['OK', 'Rebaixar do GitHub'],
+          defaultId: 0,
+        });
+        if (response === 1) {
+          await applyUpdateFromGitHub(latest);
+        }
+      }
+      return;
     }
-    return;
-  }
 
-  const latest = readVersionInfo(SOURCE_APP_DIR);
-  const hasNewVersion = latest.version !== CURRENT_INFO.version;
-  hasPendingUpdate = hasNewVersion;
-  sendShellState();
-
-  if (!hasNewVersion) {
-    if (interactive && mainWindow) {
-      dialog.showMessageBox(mainWindow, {
-        type: 'info',
-        title: 'App atualizado',
-        message: `Você já está na versão mais recente (${CURRENT_INFO.version}).`,
-        buttons: ['OK', 'Reaplicar mesmo assim'],
-        defaultId: 0,
-      }).then(({ response }) => {
-        if (response === 1) applyUpdateAndRelaunch();
-      });
+    if (interactive) {
+      await applyUpdateFromGitHub(latest);
+      return;
     }
-    return;
-  }
 
-  if (interactive) {
-    applyUpdateAndRelaunch();
-    return;
-  }
+    if (updateNotifiedVersion === latest.version) return;
+    updateNotifiedVersion = latest.version;
 
-  if (updateNotifiedVersion === latest.version) return;
-  updateNotifiedVersion = latest.version;
-
-  if (Notification.isSupported()) {
-    const n = new Notification({
-      title: `Atualização v${latest.version} disponível`,
-      body: latest.notes || 'Clique aqui para atualizar agora.',
-      icon: ICON_PATH,
-    });
-    n.on('click', () => applyUpdateAndRelaunch());
-    n.show();
+    if (Notification.isSupported()) {
+      const n = new Notification({
+        title: `Atualização v${latest.version} disponível`,
+        body: latest.notes || 'Clique aqui para atualizar o Social Hub agora.',
+        icon: ICON_PATH,
+      });
+      n.on('click', () => applyUpdateFromGitHub(latest));
+      n.show();
+    }
+  } catch (err) {
+    if (interactive && mainWindow) {
+      dialog.showErrorBox(
+        'Erro ao verificar atualização',
+        `Não foi possível consultar o GitHub:\n${err.message}`
+      );
+    }
   }
 }
 
-function applyUpdateAndRelaunch() {
+async function applyUpdateFromGitHub(manifest) {
+  if (isUpdating) return;
+  isUpdating = true;
+
   try {
-    copyDirSync(SOURCE_APP_DIR, USER_APP_DIR);
+    const files = Array.isArray(manifest.files) && manifest.files.length > 0
+      ? manifest.files
+      : ['app-main.js', 'preload.js', 'shell.html', 'version.json', 'icons/32x32.png', 'icons/256x256.png'];
+
+    const stagingDir = `${USER_APP_DIR}.tmp`;
+    fs.rmSync(stagingDir, { recursive: true, force: true });
+    fs.mkdirSync(stagingDir, { recursive: true });
+
+    for (const relPath of files) {
+      const safeRel = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
+      const buf = await downloadBuffer(
+        `${UPDATE_BASE_URL}/${safeRel}?t=${Date.now()}`
+      );
+      const dest = path.join(stagingDir, safeRel);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, buf);
+    }
+
+    fs.rmSync(USER_APP_DIR, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(USER_APP_DIR), { recursive: true });
+    fs.renameSync(stagingDir, USER_APP_DIR);
+
     isQuitting = true;
     app.relaunch();
     app.exit(0);
   } catch (err) {
+    isUpdating = false;
     if (mainWindow) {
       dialog.showErrorBox(
         'Erro ao atualizar',
-        `Não foi possível aplicar a atualização:\n${err.message}`
+        `Não foi possível baixar a atualização do GitHub:\n${err.message}`
       );
     }
   }
@@ -708,7 +724,6 @@ function createAppMenu() {
   Menu.setApplicationMenu(menu);
 }
 
-// IPC da barra lateral
 ipcMain.on('hub:select', (_event, id) => selectService(id));
 ipcMain.on('hub:reload', () => {
   const wc = getActiveWebContents();
@@ -716,7 +731,6 @@ ipcMain.on('hub:reload', () => {
 });
 ipcMain.on('hub:update', () => checkAndApplyUpdate(true));
 
-// Lock de instância única
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
@@ -734,7 +748,9 @@ if (!gotTheLock) {
     createWindow();
     createTray();
 
-    setInterval(() => checkAndApplyUpdate(false), 30000);
+    // Checa atualizações no GitHub 10s após abrir e depois a cada 30 minutos
+    setTimeout(() => checkAndApplyUpdate(false), 10000);
+    setInterval(() => checkAndApplyUpdate(false), 30 * 60 * 1000);
   });
 
   app.on('before-quit', () => {

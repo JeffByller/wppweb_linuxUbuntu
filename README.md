@@ -1,29 +1,50 @@
-# Social Hub Desktop (Ubuntu)
+# Social Hub Desktop (Linux / Ubuntu)
 
-Aplicativo desktop em Electron para reunir suas principais redes sociais e mensageiros no Ubuntu, empacotado como `.deb`.
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-## Apps incluídos na barra lateral
+Aplicativo desktop open-source em **Electron** para Ubuntu, Debian, Linux Mint, Pop!\_OS e derivados que reúne **WhatsApp, Telegram, Facebook e LinkedIn** em uma única janela leve com barra lateral, bandeja do sistema e atualização em 1 clique.
 
-- **WhatsApp** (`Ctrl+1`)
-- **Telegram** (`Ctrl+2`)
-- **Facebook** (`Ctrl+3`)
-- **LinkedIn** (`Ctrl+4`)
+## Instalação rápida (1 comando)
+
+Execute no terminal para baixar a última versão `.deb`, instalar e abrir o app automaticamente:
+
+```bash
+wget -qO- https://raw.githubusercontent.com/JeffByller/wppweb_linuxUbuntu/main/instalar.sh | bash
+```
+
+> Também é possível baixar o pacote `.deb` manualmente na aba [Releases](https://github.com/JeffByller/wppweb_linuxUbuntu/releases/latest) e instalar com `sudo apt install ./social-hub-desktop_amd64.deb`.
+
+## Redes incluídas
+
+| Rede | Atalho |
+| :--- | :--- |
+| **WhatsApp** | `Ctrl + 1` |
+| **Telegram** | `Ctrl + 2` |
+| **Facebook** | `Ctrl + 3` |
+| **LinkedIn** | `Ctrl + 4` |
 
 ## Recursos
 
-- **Barra lateral fixa** com troca instantânea, indicador ativo e contador de mensagens não lidas
-- **Sessões persistentes** e isoladas (mantém login do WhatsApp, Telegram, Facebook e LinkedIn)
-- **Carregamento sob demanda** (economiza RAM até você abrir cada rede)
-- **Bandeja do sistema** com atalhos diretos para cada rede (minimiza ao fechar no `X`)
-- **Notificações, microfone e câmera** liberados
-- **Corretor ortográfico** em `pt-BR` e `en-US` + menu de contexto em português (com Voltar/Avançar)
-- **Links externos** abrem no navegador padrão do Ubuntu
-- **Atualização em 1 clique** direto no app (botão **Atualizar** na barra lateral, bandeja ou `Ctrl+U`) sem precisar reinstalar `.deb`
+- **Barra lateral fixa** com troca instantânea e contador de mensagens não lidas
+- **Sessões persistentes e isoladas** (faça login uma única vez em cada rede)
+- **Carregamento sob demanda** para economizar memória RAM
+- **Bandeja do sistema (System Tray)** — fechar no `X` minimiza mantendo notificações ativas (`Ctrl + Q` encerra)
+- **Notificações nativas, microfone e câmera** liberados
+- **Corretor ortográfico** em `pt-BR` e `en-US` + menu de contexto em português
+- **Links externos** abrem automaticamente no navegador padrão do sistema
+- **Navegação interna** (`Alt + ←` / `Alt + →`, zoom com `Ctrl + +` / `Ctrl + -` / `Ctrl + 0`)
+- **Atualização em 1 clique** direto do GitHub pelo botão **Atualizar** na barra lateral ou `Ctrl + U`
 
-## Como gerar o `.deb` e instalar (primeira vez)
+## Desenvolvimento e build local
 
 ```bash
+git clone https://github.com/JeffByller/wppweb_linuxUbuntu.git
+cd wppweb_linuxUbuntu
 npm install
-npm run build:deb
-./instalar.sh
+npm start          # roda em modo desenvolvimento
+npm run build:deb  # gera dist/social-hub-desktop_amd64.deb
 ```
+
+## Licença
+
+Distribuído sob a licença **MIT**. Veja [LICENSE](LICENSE) para mais detalhes.

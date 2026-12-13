@@ -1,12 +1,16 @@
 {
-  "name": "whatsapp-web-desktop",
-  "productName": "WhatsApp",
-  "desktopName": "whatsapp-web-desktop.desktop",
-  "version": "1.1.0",
-  "description": "Aplicativo desktop em Electron para o WhatsApp Web no Ubuntu",
+  "name": "social-hub-desktop",
+  "productName": "Social Hub",
+  "desktopName": "social-hub-desktop.desktop",
+  "version": "1.4.0",
+  "description": "Hub desktop open-source em Electron para WhatsApp, Telegram, Facebook e LinkedIn no Linux",
   "main": "bootstrap.js",
-  "homepage": "https://web.whatsapp.com",
-  "author": "Jeff <jeff@jxtdigital.com.br>",
+  "homepage": "https://github.com/JeffByller/wppweb_linuxUbuntu",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JeffByller/wppweb_linuxUbuntu.git"
+  },
+  "author": "JeffByller <noreply@github.com>",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
@@ -17,16 +21,17 @@
     "electron-builder": "^26.0.12"
   },
   "build": {
-    "appId": "com.jeff.whatsapp-web-desktop",
-    "productName": "WhatsApp",
-    "executableName": "whatsapp-web-desktop",
+    "appId": "io.github.jeffbyller.social-hub-desktop",
+    "productName": "Social Hub",
+    "executableName": "social-hub-desktop",
     "files": [
       "bootstrap.js",
       "app/**/*",
       "assets/**/*"
     ],
     "asarUnpack": [
-      "assets/**/*"
+      "assets/**/*",
+      "app/icons/**/*"
     ],
     "linux": {
       "target": [
@@ -37,14 +42,17 @@
       "syncDesktopName": true,
       "desktop": {
         "entry": {
-          "Name": "WhatsApp",
-          "Comment": "WhatsApp Web Desktop",
-          "StartupWMClass": "WhatsApp",
+          "Name": "Social Hub",
+          "GenericName": "WhatsApp, Telegram, Facebook, LinkedIn",
+          "Comment": "WhatsApp, Telegram, Facebook e LinkedIn em um único app para Linux",
+          "Keywords": "whatsapp;telegram;facebook;linkedin;social;chat;",
+          "StartupWMClass": "Social Hub",
           "Categories": "Network;InstantMessaging;Chat;"
         }
       }
     },
     "deb": {
+      "artifactName": "social-hub-desktop_amd64.deb",
       "depends": [
         "libnotify4",
         "libxtst6",

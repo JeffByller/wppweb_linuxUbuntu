@@ -2,14 +2,16 @@ const fs = require('fs');
 const path = require('path');
 const { app } = require('electron');
 
-// Mantém a mesma pasta de sessão/login (~/.config/WhatsApp) sempre
-app.setPath('userData', path.join(app.getPath('appData'), 'WhatsApp'));
+// Mantém a sessão persistente (preserva ~/.config/WhatsApp se já existir)
+const legacyUserData = path.join(app.getPath('appData'), 'WhatsApp');
+const defaultUserData = path.join(app.getPath('appData'), 'SocialHub');
+app.setPath('userData', fs.existsSync(legacyUserData) ? legacyUserData : defaultUserData);
 
 const userAppDir = path.join(
   app.getPath('home'),
   '.local',
   'share',
-  'whatsapp-web-desktop',
+  'social-hub-desktop',
   'app'
 );
 const userMain = path.join(userAppDir, 'app-main.js');
